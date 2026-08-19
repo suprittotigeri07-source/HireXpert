@@ -1,0 +1,96 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model JobDescription {
+  id              String           @id @default(uuid())
+  title           String
+  company         String           @default("HireXpert Client")
+  department      String           @default("Engineering")
+  rawText         String
+  summaryJson     String           // Extracted JSON summary by JD Agent
+  requiredSkills  String           // Comma-separated or JSON list
+  minExperience   Int              @default(1)
+  responsibilities String
+  qualifications  String
+  status          String           @default("ACTIVE") // ACTIVE, ARCHIVED
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  matches         CandidateMatch[]
+
+  @@index([status])
+}
+
+model Candidate {
+  id              String           @id @default(uuid())
+  name            String
+  email           String           @unique
+  phone           String?
+  location        String?
+  rawCvText       String
+  parsedSkills    String           // JSON / array string
+  experienceYears Int              @default(0)
+  education       String?
+  certifications  String?
+  createdAt       DateTime         @default(now())
+  matches         CandidateMatch[]
+
+  @@index([email])
+}
+
+model CandidateMatch {
+  id              String             @id @default(uuid())
+  jobId           String
+  candidateId     String
+  overallScore    Float              // 0 to 100
+  skillScore      Float              // 0 to 100
+  expScore        Float              // 0 to 100
+  matchReason     String
+  breakdownJson   String             // Skill details, strengths, gaps
+  status          String             @default("PENDING") // PENDING, SHORTLISTED, REJECTED, SCHEDULED
+  createdAt       DateTime           @default(now())
+  
+  job             JobDescription     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  candidate       Candidate          @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  schedules       InterviewSchedule[]
+
+  @@unique([jobId, candidateId])
+  @@index([jobId, overallScore])
+  @@index([status])
+}
+
+model InterviewSchedule {
+  id              String         @id @default(uuid())
+  matchId         String
+  candidateName   String
+  candidateEmail  String
+  jobTitle        String
+  interviewDate   String
+  timeSlot        String
+  format          String         @default("Remote Google Meet")
+  meetingLink     String
+  emailSubject    String
+  emailBody       String
+  status          String         @default("SENT") // DRAFT, SENT, CONFIRMED, COMPLETED
+  createdAt       DateTime       @default(now())
+
+  match           CandidateMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@index([candidateEmail])
+  @@index([status])
+}
+
+model SystemMetricsLog {
+  id              String   @id @default(uuid())
+  simulatedUsers  Int
+  requestsPerSec  Int
+  queueDepth      Int
+  cacheHitRatio   Float
+  dbLatencyMs     Float
+  timestamp       DateTime @default(now())
+}
